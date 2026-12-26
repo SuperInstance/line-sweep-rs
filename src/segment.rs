@@ -157,7 +157,7 @@ mod tests {
         ];
         // Shared endpoint is an intersection
         let brute = find_intersections_brute(&segs);
-        assert!(brute.len() >= 1);
+        assert!(!brute.is_empty());
     }
 
     #[test]

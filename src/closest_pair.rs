@@ -1,16 +1,13 @@
 //! Closest pair of points using divide-and-conquer.
 //!
-//! Runs in O(n log n) time, optimal for this problem.
+//! Divide and conquer, O(n log^2 n).
 
 use crate::event::Point;
 
-/// Find the closest pair of points and return their indices and distance.
-///
-/// Returns `None` if fewer than 2 points are provided.
 /// The nearest two points as `(i, j, distance)`; `None` for fewer than two
 /// points or a coordinate that is not finite.
 pub fn closest_pair(points: &[Point]) -> Option<(usize, usize, f64)> {
-    if points.len() < 2 {
+    if points.len() < 2 || !finite(points) {
         return None;
     }
 
@@ -44,7 +41,6 @@ fn closest_rec(points: &[Point], sorted_x: &[usize]) -> (usize, usize, f64) {
         .filter(|&idx| (points[idx].x - mid_x).abs() < best_d)
         .collect();
 
-    // Check strip (sorted by y in inner loop)
     // The scan below stops on a y gap, so the strip must be in y order.
     strip.sort_by(|&a, &b| points[a].y.total_cmp(&points[b].y));
 

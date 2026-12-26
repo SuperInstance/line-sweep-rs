@@ -5,7 +5,7 @@ Computational geometry via line sweep in pure Rust.
 ## Features
 
 - **Line Segment Intersection** — sweep over x, then pairwise tests (quadratic in the worst case; not Bentley-Ottmann)
-- **Closest Pair of Points** — O(n log n) divide-and-conquer
+- **Closest Pair of Points** — O(n log² n) divide-and-conquer
 - **Rectangle Intersection** — Sweep-based overlap detection
 
 No external dependencies. Pure `std` Rust.
