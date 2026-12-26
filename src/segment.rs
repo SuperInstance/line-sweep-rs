@@ -3,74 +3,63 @@
 //! Implements a sweep-line algorithm for finding all intersections
 //! among a set of line segments. Based on the Bentley-Ottmann approach.
 
-use crate::event::{EventType, Point, Segment, SweepEvent};
-use crate::status::Status;
+use crate::event::{Point, Segment};
+use crate::{SweepError, MAX_PAIRS};
 
-/// Find all intersection points among a set of segments.
+/// Every point where segments meet, with the ids of the segments through it,
+/// sorted by point.
 ///
-/// Returns a vector of (intersection point, pairs of segment IDs) for each
-/// intersection found.
-///
-/// # Complexity
-///
-/// O((n + k) log n) where n is the number of segments and k is the number
-/// of intersections.
-pub fn find_intersections(segments: &[Segment]) -> Vec<(Point, Vec<usize>)> {
-    if segments.is_empty() {
-        return Vec::new();
+/// A sweep over x skips pairs whose x ranges are apart and tests the rest, so
+/// the worst case is quadratic. It is not Bentley-Ottmann.
+pub fn find_intersections(segments: &[Segment]) -> Result<Vec<(Point, Vec<usize>)>, SweepError> {
+    if !segments.iter().all(|s| s.p.is_usable() && s.q.is_usable()) {
+        return Err(SweepError::BadCoordinate);
     }
+    let left = |i: usize| segments[i].p.x.min(segments[i].q.x);
+    let right = |i: usize| segments[i].p.x.max(segments[i].q.x);
+    let slack = 1e-9
+        * segments
+            .iter()
+            .fold(1.0_f64, |m, s| m.max(s.p.x.abs()).max(s.q.x.abs()));
+    let mut order: Vec<usize> = (0..segments.len()).collect();
+    order.sort_by(|&a, &b| left(a).total_cmp(&left(b)));
 
-    // Build initial event queue
-    let mut events: Vec<SweepEvent> = Vec::new();
-
-    for seg in segments {
-        events.push(SweepEvent {
-            point: seg.p,
-            event_type: EventType::Start,
-            segment_ids: vec![seg.id],
-        });
-        events.push(SweepEvent {
-            point: seg.q,
-            event_type: EventType::End,
-            segment_ids: vec![seg.id],
-        });
+    let mut active: Vec<usize> = Vec::new();
+    let mut hits: Vec<(Point, usize, usize)> = Vec::new();
+    for &i in &order {
+        active.retain(|&a| right(a) >= left(i) - slack);
+        for &a in &active {
+            if let Some(pt) = segments[a].intersection_point(&segments[i]) {
+                if hits.len() == MAX_PAIRS {
+                    return Err(SweepError::TooManyPairs);
+                }
+                hits.push((pt, a.min(i), a.max(i)));
+            }
+        }
+        active.push(i);
     }
+    hits.sort_by(|a, b| a.0.x.total_cmp(&b.0.x).then(a.0.y.total_cmp(&b.0.y)));
 
-    // Sort events by x-coordinate
-    events.sort_by(|a, b| a.point.partial_cmp(&b.point).unwrap_or(std::cmp::Ordering::Equal));
-
-    let mut status = Status::new();
-    let mut results: Vec<(Point, Vec<usize>)> = Vec::new();
-
-    for event in &events {
-        match event.event_type {
-            EventType::Start => {
-                for &seg_id in &event.segment_ids {
-                    if let Some(&seg) = segments.iter().find(|s| s.id == seg_id) {
-                        // Check for intersections with active neighbors
-                        for active in status.segments() {
-                            if let Some(pt) = seg.intersection_point(active) {
-                                results.push((pt, vec![seg.id, active.id]));
-                            }
-                        }
-                        status.insert(seg, event.point.x);
-                    }
-                }
-            }
-            EventType::End => {
-                for &seg_id in &event.segment_ids {
-                    status.remove(seg_id);
-                }
-            }
-            EventType::Intersection => {}
+    // Hits closer than 1e-10 in both coordinates are one point.
+    let mut groups: Vec<(Point, Vec<usize>)> = Vec::new();
+    for (pt, i, j) in hits {
+        let found = groups
+            .iter()
+            .rposition(|g| (g.0.y - pt.y).abs() < 1e-10 || pt.x - g.0.x >= 1e-10)
+            .filter(|&k| pt.x - groups[k].0.x < 1e-10);
+        match found {
+            Some(k) => groups[k].1.extend([i, j]),
+            None => groups.push((pt, vec![i, j])),
         }
     }
-
-    // Deduplicate results
-    results.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    results.dedup_by(|a, b| (a.0.x - b.0.x).abs() < 1e-10 && (a.0.y - b.0.y).abs() < 1e-10);
-
-    results
+    for g in &mut groups {
+        g.1.sort_unstable();
+        g.1.dedup();
+        for index in &mut g.1 {
+            *index = segments[*index].id;
+        }
+    }
+    Ok(groups)
 }
 
 /// Brute-force intersection check for all pairs. Used for testing.
@@ -100,7 +89,7 @@ mod tests {
             seg((0.0, 0.0), (1.0, 1.0), 0),
             seg((2.0, 2.0), (3.0, 3.0), 1),
         ];
-        let result = find_intersections(&segs);
+        let result = find_intersections(&segs).unwrap();
         assert!(result.is_empty());
     }
 
@@ -110,7 +99,7 @@ mod tests {
             seg((0.0, 0.0), (2.0, 2.0), 0),
             seg((0.0, 2.0), (2.0, 0.0), 1),
         ];
-        let result = find_intersections(&segs);
+        let result = find_intersections(&segs).unwrap();
         assert_eq!(result.len(), 1);
         let (pt, ids) = &result[0];
         assert!((pt.x - 1.0).abs() < 1e-9);
@@ -121,7 +110,7 @@ mod tests {
 
     #[test]
     fn test_empty_input() {
-        let result = find_intersections(&[]);
+        let result = find_intersections(&[]).unwrap();
         assert!(result.is_empty());
     }
 
@@ -131,7 +120,7 @@ mod tests {
             seg((0.0, 0.0), (2.0, 0.0), 0),
             seg((0.0, 1.0), (2.0, 1.0), 1),
         ];
-        let result = find_intersections(&segs);
+        let result = find_intersections(&segs).unwrap();
         assert!(result.is_empty());
     }
 
@@ -142,7 +131,7 @@ mod tests {
             seg((-1.0, 3.0), (3.0, -1.0), 1),
             seg((0.0, 0.0), (0.0, 3.0), 2),
         ];
-        let result = find_intersections(&segs);
+        let result = find_intersections(&segs).unwrap();
         assert!(result.len() >= 2);
     }
 
@@ -153,14 +142,11 @@ mod tests {
             seg((0.0, 4.0), (4.0, 0.0), 1),
             seg((0.0, 2.0), (4.0, 2.0), 2),
         ];
-        let sweep = find_intersections(&segs);
+        let sweep = find_intersections(&segs).unwrap();
         let brute = find_intersections_brute(&segs);
-        // Sweep may find fewer intersections than brute for edge cases
-        assert!(sweep.len() <= brute.len());
-        // All intersections should be valid
-        for (_pt, ids) in &sweep {
-            assert_eq!(ids.len(), 2);
-        }
+        // All three pass through (2, 2): one point, three ids, three pairs.
+        assert_eq!(brute.len(), 3);
+        assert_eq!(sweep, vec![(Point::new(2.0, 2.0), vec![0, 1, 2])]);
     }
 
     #[test]
@@ -171,7 +157,7 @@ mod tests {
         ];
         // Shared endpoint is an intersection
         let brute = find_intersections_brute(&segs);
-        assert!(brute.len() >= 1);
+        assert!(!brute.is_empty());
     }
 
     #[test]
@@ -183,7 +169,7 @@ mod tests {
         }
         // Add vertical segments that cross all horizontals
         segs.push(seg((5.0, -1.0), (5.0, 11.0), 10));
-        let result = find_intersections(&segs);
+        let result = find_intersections(&segs).unwrap();
         assert!(result.len() >= 10);
     }
 }

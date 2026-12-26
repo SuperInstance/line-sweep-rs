@@ -4,6 +4,7 @@
 //! pairs of axis-aligned rectangles.
 
 use crate::event::Point;
+use crate::{SweepError, MAX_PAIRS};
 
 /// An axis-aligned rectangle defined by its bottom-left and top-right corners.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19,6 +20,15 @@ pub struct Rect {
 impl Rect {
     /// Create a new axis-aligned rectangle.
     pub fn new(x1: f64, y1: f64, x2: f64, y2: f64, id: usize) -> Self {
+        // min/max would drop a NaN; keep it so that queries can refuse it.
+        if x1.is_nan() || y1.is_nan() || x2.is_nan() || y2.is_nan() {
+            let nan = Point::new(f64::NAN, f64::NAN);
+            return Self {
+                min: nan,
+                max: nan,
+                id,
+            };
+        }
         Self {
             min: Point::new(x1.min(x2), y1.min(y2)),
             max: Point::new(x1.max(x2), y1.max(y2)),
@@ -59,50 +69,31 @@ impl Rect {
     }
 }
 
-/// Find all pairs of overlapping rectangles using sweep-line.
-///
-/// Returns pairs of rectangle IDs that overlap.
-pub fn find_overlapping(rects: &[Rect]) -> Vec<(usize, usize)> {
-    if rects.is_empty() {
-        return Vec::new();
+/// Ids of every pair of rectangles whose interiors overlap, smaller id first,
+/// sorted. A shared id is reported once per overlapping pair of rectangles.
+pub fn find_overlapping(rects: &[Rect]) -> Result<Vec<(usize, usize)>, SweepError> {
+    if !rects.iter().all(|r| r.min.is_usable() && r.max.is_usable()) {
+        return Err(SweepError::BadCoordinate);
     }
+    let mut order: Vec<&Rect> = rects.iter().collect();
+    order.sort_by(|a, b| a.min.x.total_cmp(&b.min.x));
 
-    // Create events: rectangle start (left edge) and end (right edge)
-    let mut events: Vec<(f64, bool, usize)> = Vec::new(); // (x, is_start, rect_id)
-    for r in rects {
-        events.push((r.min.x, true, r.id));
-        events.push((r.max.x, false, r.id));
-    }
-    events.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-
-    let mut active: Vec<usize> = Vec::new();
+    let mut active: Vec<&Rect> = Vec::new();
     let mut results: Vec<(usize, usize)> = Vec::new();
-
-    for (_x, is_start, rect_id) in events {
-        if is_start {
-            // Check for y-overlap with all active rectangles
-            let current = rects.iter().find(|r| r.id == rect_id).unwrap();
-            for &active_id in &active {
-                let active_rect = rects.iter().find(|r| r.id == active_id).unwrap();
-                if current.overlaps(active_rect) {
-                    let pair = if rect_id < active_id {
-                        (rect_id, active_id)
-                    } else {
-                        (active_id, rect_id)
-                    };
-                    if !results.contains(&pair) {
-                        results.push(pair);
-                    }
+    for current in order {
+        active.retain(|a| a.max.x > current.min.x);
+        for other in &active {
+            if current.overlaps(other) {
+                if results.len() == MAX_PAIRS {
+                    return Err(SweepError::TooManyPairs);
                 }
+                results.push((current.id.min(other.id), current.id.max(other.id)));
             }
-            active.push(rect_id);
-        } else {
-            active.retain(|&id| id != rect_id);
         }
+        active.push(current);
     }
-
-    results.sort();
-    results
+    results.sort_unstable();
+    Ok(results)
 }
 
 #[cfg(test)]
@@ -174,7 +165,7 @@ mod tests {
             Rect::new(1.0, 1.0, 3.0, 3.0, 1),
             Rect::new(5.0, 5.0, 6.0, 6.0, 2),
         ];
-        let overlaps = find_overlapping(&rects);
+        let overlaps = find_overlapping(&rects).unwrap();
         assert_eq!(overlaps.len(), 1);
         assert_eq!(overlaps[0], (0, 1));
     }
@@ -185,7 +176,7 @@ mod tests {
             Rect::new(0.0, 0.0, 1.0, 1.0, 0),
             Rect::new(2.0, 2.0, 3.0, 3.0, 1),
         ];
-        assert!(find_overlapping(&rects).is_empty());
+        assert!(find_overlapping(&rects).unwrap().is_empty());
     }
 
     #[test]
@@ -195,12 +186,12 @@ mod tests {
             Rect::new(1.0, 1.0, 4.0, 4.0, 1),
             Rect::new(2.0, 2.0, 5.0, 5.0, 2),
         ];
-        let overlaps = find_overlapping(&rects);
+        let overlaps = find_overlapping(&rects).unwrap();
         assert_eq!(overlaps.len(), 3);
     }
 
     #[test]
     fn test_empty_rects() {
-        assert!(find_overlapping(&[]).is_empty());
+        assert!(find_overlapping(&[]).unwrap().is_empty());
     }
 }

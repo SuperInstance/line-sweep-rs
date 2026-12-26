@@ -1,20 +1,19 @@
 //! Closest pair of points using divide-and-conquer.
 //!
-//! Runs in O(n log n) time, optimal for this problem.
+//! Divide and conquer, O(n log^2 n).
 
 use crate::event::Point;
 
-/// Find the closest pair of points and return their indices and distance.
-///
-/// Returns `None` if fewer than 2 points are provided.
+/// The nearest two points as `(i, j, distance)`; `None` for fewer than two
+/// points or a coordinate that is not finite.
 pub fn closest_pair(points: &[Point]) -> Option<(usize, usize, f64)> {
-    if points.len() < 2 {
+    if points.len() < 2 || !finite(points) {
         return None;
     }
 
     // Sort by x-coordinate
     let mut indices: Vec<usize> = (0..points.len()).collect();
-    indices.sort_by(|&a, &b| points[a].x.partial_cmp(&points[b].x).unwrap_or(std::cmp::Ordering::Equal));
+    indices.sort_by(|&a, &b| points[a].x.total_cmp(&points[b].x));
 
     let (i, j, d) = closest_rec(points, &indices);
     Some((i, j, d))
@@ -36,11 +35,15 @@ fn closest_rec(points: &[Point], sorted_x: &[usize]) -> (usize, usize, f64) {
 
     // Strip of points within best_d of the dividing line
     let mid_x = points[sorted_x[mid]].x;
-    let strip: Vec<usize> = sorted_x.iter().copied()
+    let mut strip: Vec<usize> = sorted_x
+        .iter()
+        .copied()
         .filter(|&idx| (points[idx].x - mid_x).abs() < best_d)
         .collect();
 
-    // Check strip (sorted by y in inner loop)
+    // The scan below stops on a y gap, so the strip must be in y order.
+    strip.sort_by(|&a, &b| points[a].y.total_cmp(&points[b].y));
+
     let mut result_i = best_i;
     let mut result_j = best_j;
     let mut result_d = best_d;
@@ -51,7 +54,7 @@ fn closest_rec(points: &[Point], sorted_x: &[usize]) -> (usize, usize, f64) {
             if dy >= result_d {
                 break;
             }
-            let dist = points[strip[i]].dist_sq(&points[strip[j]]).sqrt();
+            let dist = points[strip[i]].distance(&points[strip[j]]);
             if dist < result_d {
                 result_d = dist;
                 result_i = strip[i];
@@ -85,7 +88,7 @@ fn brute_force(points: &[Point], indices: &[usize]) -> (usize, usize, f64) {
 
 /// Brute-force closest pair for testing comparison.
 pub fn closest_pair_brute(points: &[Point]) -> Option<(usize, usize, f64)> {
-    if points.len() < 2 {
+    if points.len() < 2 || !finite(points) {
         return None;
     }
     let mut best_i = 0;
@@ -102,6 +105,10 @@ pub fn closest_pair_brute(points: &[Point]) -> Option<(usize, usize, f64)> {
         }
     }
     Some((best_i, best_j, best_d))
+}
+
+fn finite(points: &[Point]) -> bool {
+    points.iter().all(|p| p.x.is_finite() && p.y.is_finite())
 }
 
 #[cfg(test)]

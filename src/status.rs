@@ -16,16 +16,20 @@ pub struct Status {
 impl Status {
     /// Create an empty status structure.
     pub fn new() -> Self {
-        Self { segments: Vec::new() }
+        Self {
+            segments: Vec::new(),
+        }
     }
 
     /// Insert a segment into the status structure.
     /// Maintains sorted order by the segment's y-position at the current sweep x.
     pub fn insert(&mut self, segment: Segment, sweep_x: f64) {
         let y = segment_y_at_x(&segment, sweep_x);
-        let pos = self.segments.iter().position(|s| {
-            segment_y_at_x(s, sweep_x) > y
-        }).unwrap_or(self.segments.len());
+        let pos = self
+            .segments
+            .iter()
+            .position(|s| segment_y_at_x(s, sweep_x) > y)
+            .unwrap_or(self.segments.len());
         self.segments.insert(pos, segment);
     }
 
@@ -45,8 +49,16 @@ impl Status {
         let idx = self.segments.iter().position(|s| s.id == segment_id);
         match idx {
             Some(i) => {
-                let above = if i > 0 { Some(self.segments[i - 1].id) } else { None };
-                let below = if i + 1 < self.segments.len() { Some(self.segments[i + 1].id) } else { None };
+                let above = if i > 0 {
+                    Some(self.segments[i - 1].id)
+                } else {
+                    None
+                };
+                let below = if i + 1 < self.segments.len() {
+                    Some(self.segments[i + 1].id)
+                } else {
+                    None
+                };
                 (above, below)
             }
             None => (None, None),
@@ -89,15 +101,24 @@ mod tests {
     #[test]
     fn test_insert_and_len() {
         let mut s = Status::new();
-        s.insert(Segment::new(Point::new(0.0, 0.0), Point::new(2.0, 2.0), 0), 1.0);
-        s.insert(Segment::new(Point::new(0.0, 2.0), Point::new(2.0, 0.0), 1), 1.0);
+        s.insert(
+            Segment::new(Point::new(0.0, 0.0), Point::new(2.0, 2.0), 0),
+            1.0,
+        );
+        s.insert(
+            Segment::new(Point::new(0.0, 2.0), Point::new(2.0, 0.0), 1),
+            1.0,
+        );
         assert_eq!(s.len(), 2);
     }
 
     #[test]
     fn test_remove() {
         let mut s = Status::new();
-        s.insert(Segment::new(Point::new(0.0, 0.0), Point::new(2.0, 2.0), 0), 1.0);
+        s.insert(
+            Segment::new(Point::new(0.0, 0.0), Point::new(2.0, 2.0), 0),
+            1.0,
+        );
         s.remove(0);
         assert!(s.is_empty());
     }
@@ -105,9 +126,18 @@ mod tests {
     #[test]
     fn test_neighbors() {
         let mut s = Status::new();
-        s.insert(Segment::new(Point::new(0.0, 3.0), Point::new(2.0, 3.0), 0), 1.0);
-        s.insert(Segment::new(Point::new(0.0, 1.0), Point::new(2.0, 1.0), 1), 1.0);
-        s.insert(Segment::new(Point::new(0.0, 2.0), Point::new(2.0, 2.0), 2), 1.0);
+        s.insert(
+            Segment::new(Point::new(0.0, 3.0), Point::new(2.0, 3.0), 0),
+            1.0,
+        );
+        s.insert(
+            Segment::new(Point::new(0.0, 1.0), Point::new(2.0, 1.0), 1),
+            1.0,
+        );
+        s.insert(
+            Segment::new(Point::new(0.0, 2.0), Point::new(2.0, 2.0), 2),
+            1.0,
+        );
         let (above, below) = s.neighbors(2);
         assert!(above.is_some());
         assert!(below.is_some());
