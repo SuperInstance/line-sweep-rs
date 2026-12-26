@@ -4,12 +4,26 @@ Computational geometry via line sweep in pure Rust.
 
 ## Features
 
-- **Line Segment Intersection** — Bentley-Ottmann algorithm
+- **Line Segment Intersection** — sweep over x, then pairwise tests (quadratic in the worst case; not Bentley-Ottmann)
 - **Closest Pair of Points** — O(n log n) divide-and-conquer
 - **Rectangle Intersection** — Sweep-based overlap detection
 
 No external dependencies. Pure `std` Rust.
 
+```rust
+use line_sweep_rs::event::{Point, Segment};
+use line_sweep_rs::segment::find_intersections;
+
+# fn main() -> Result<(), line_sweep_rs::SweepError> {
+let a = Segment::new(Point::new(0.0, 0.0), Point::new(2.0, 2.0), 0);
+let b = Segment::new(Point::new(0.0, 2.0), Point::new(2.0, 0.0), 1);
+assert_eq!(find_intersections(&[a, b])?, vec![(Point::new(1.0, 1.0), vec![0, 1])]);
+# Ok(())
+# }
+```
+
+Coordinates must be finite and no larger than 1e150. One call reports at most 2^20 pairs.
+
 ## License
 
-MIT OR Apache-2.0
+MIT

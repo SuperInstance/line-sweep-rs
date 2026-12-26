@@ -26,7 +26,12 @@ impl Point {
 
     /// Euclidean distance to another point.
     pub fn distance(&self, other: &Point) -> f64 {
-        self.dist_sq(other).sqrt()
+        (self.x - other.x).hypot(self.y - other.y)
+    }
+
+    pub(crate) fn is_usable(&self) -> bool {
+        // Larger magnitudes overflow the cross products below.
+        self.x.abs() <= crate::MAX_COORD && self.y.abs() <= crate::MAX_COORD
     }
 }
 
@@ -81,34 +86,69 @@ impl Segment {
         self.intersection_point(other).is_some()
     }
 
-    /// Compute the intersection point of two segments, if any.
+    /// A point shared with `other`. Collinear segments that overlap give the
+    /// lexicographically smallest end of the shared part.
+    ///
+    /// `None` also for coordinates that are not finite or exceed
+    /// [`crate::MAX_COORD`] in magnitude, where the answer is not known.
     pub fn intersection_point(&self, other: &Segment) -> Option<Point> {
-        let d1x = self.q.x - self.p.x;
-        let d1y = self.q.y - self.p.y;
-        let d2x = other.q.x - other.p.x;
-        let d2y = other.q.y - other.p.y;
-
-        let cross = d1x * d2y - d1y * d2x;
-        if cross.abs() < 1e-12 {
-            // Parallel or collinear
+        if ![self.p, self.q, other.p, other.q]
+            .iter()
+            .all(Point::is_usable)
+        {
             return None;
         }
-
-        let dx = other.p.x - self.p.x;
-        let dy = other.p.y - self.p.y;
-
+        let (d1x, d1y) = (self.q.x - self.p.x, self.q.y - self.p.y);
+        let (d2x, d2y) = (other.q.x - other.p.x, other.q.y - other.p.y);
+        let (len1, len2) = (d1x.hypot(d1y), d2x.hypot(d2y));
+        if len1 == 0.0 {
+            return if len2 == 0.0 {
+                (self.p == other.p).then_some(self.p)
+            } else {
+                other.collinear_overlap(self)
+            };
+        }
+        let cross = d1x * d2y - d1y * d2x;
+        if len2 == 0.0 || cross.abs() <= 1e-12 * len1 * len2 {
+            return self.collinear_overlap(other);
+        }
+        let (dx, dy) = (other.p.x - self.p.x, other.p.y - self.p.y);
         let t = (dx * d2y - dy * d2x) / cross;
         let u = (dx * d1y - dy * d1x) / cross;
+        let range = -1e-12..=1.0 + 1e-12;
+        (range.contains(&t) && range.contains(&u))
+            .then(|| Point::new(self.p.x + t * d1x, self.p.y + t * d1y))
+    }
 
-        if (-1e-12..=1.0 + 1e-12).contains(&t) && (-1e-12..=1.0 + 1e-12).contains(&u) {
-            Some(Point::new(self.p.x + t * d1x, self.p.y + t * d1y))
-        } else {
-            None
+    /// Shared point of `self` (of non-zero length) and a segment parallel to it
+    /// or of zero length.
+    fn collinear_overlap(&self, other: &Segment) -> Option<Point> {
+        let (dx, dy) = (self.q.x - self.p.x, self.q.y - self.p.y);
+        let len = dx.hypot(dy);
+        let off_line = |p: Point| {
+            let (px, py) = (p.x - self.p.x, p.y - self.p.y);
+            (dx * py - dy * px).abs() > 1e-12 * len * px.hypot(py)
+        };
+        if off_line(other.p) || off_line(other.q) {
+            return None;
         }
+        let along =
+            |p: Point| ((p.x - self.p.x) * dx + (p.y - self.p.y) * dy) / (dx * dx + dy * dy);
+        let (a, b) = (along(other.p), along(other.q));
+        let (lo, hi) = (a.min(b).max(0.0), a.max(b).min(1.0));
+        if lo > hi + 1e-12 {
+            return None;
+        }
+        let at = |t: f64| Point::new(self.p.x + t * dx, self.p.y + t * dy);
+        let (first, last) = (at(lo), at(hi));
+        Some(if (first.x, first.y) <= (last.x, last.y) {
+            first
+        } else {
+            last
+        })
     }
 }
 
-/// Types of sweep events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventType {
     /// Segment begins at this point.
