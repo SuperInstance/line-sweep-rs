@@ -56,7 +56,9 @@ impl Ord for Point {
             Some(std::cmp::Ordering::Equal) | None => {}
             Some(ord) => return ord,
         }
-        self.y.partial_cmp(&other.y).unwrap_or(std::cmp::Ordering::Equal)
+        self.y
+            .partial_cmp(&other.y)
+            .unwrap_or(std::cmp::Ordering::Equal)
     }
 }
 

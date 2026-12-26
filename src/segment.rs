@@ -12,10 +12,7 @@ use crate::{SweepError, MAX_PAIRS};
 /// A sweep over x skips pairs whose x ranges are apart and tests the rest, so
 /// the worst case is quadratic. It is not Bentley-Ottmann.
 pub fn find_intersections(segments: &[Segment]) -> Result<Vec<(Point, Vec<usize>)>, SweepError> {
-    if !segments
-        .iter()
-        .all(|s| s.p.is_usable() && s.q.is_usable())
-    {
+    if !segments.iter().all(|s| s.p.is_usable() && s.q.is_usable()) {
         return Err(SweepError::BadCoordinate);
     }
     let left = |i: usize| segments[i].p.x.min(segments[i].q.x);

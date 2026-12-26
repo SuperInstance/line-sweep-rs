@@ -17,24 +17,37 @@ fn closest_pair_matches_brute_force() {
     let mut r = Rng(1);
     for case in 0..3000 {
         let n = 2 + r.below(30) as usize;
-        let pts: Vec<Point> = (0..n).map(|_| Point::new(r.below(100), r.below(1000))).collect();
+        let pts: Vec<Point> = (0..n)
+            .map(|_| Point::new(r.below(100), r.below(1000)))
+            .collect();
         let got = closest_pair(&pts).unwrap().2;
-        assert_eq!(got, closest_pair_brute(&pts).unwrap().2, "case {case} {pts:?}");
+        assert_eq!(
+            got,
+            closest_pair_brute(&pts).unwrap().2,
+            "case {case} {pts:?}"
+        );
     }
 }
 
 /// Exact test on integer coordinates.
 fn meet(a: &Segment, b: &Segment) -> bool {
     let o = |p: Point, q: Point, r: Point| {
-        ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)).partial_cmp(&0.0).unwrap() as i32
+        ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
+            .partial_cmp(&0.0)
+            .unwrap() as i32
     };
     let on = |s: &Segment, p: Point| {
         o(s.p, s.q, p) == 0
-            && p.x >= s.p.x.min(s.q.x) && p.x <= s.p.x.max(s.q.x)
-            && p.y >= s.p.y.min(s.q.y) && p.y <= s.p.y.max(s.q.y)
+            && p.x >= s.p.x.min(s.q.x)
+            && p.x <= s.p.x.max(s.q.x)
+            && p.y >= s.p.y.min(s.q.y)
+            && p.y <= s.p.y.max(s.q.y)
     };
     (o(a.p, a.q, b.p) * o(a.p, a.q, b.q) < 0 && o(b.p, b.q, a.p) * o(b.p, b.q, a.q) < 0)
-        || on(a, b.p) || on(a, b.q) || on(b, a.p) || on(b, a.q)
+        || on(a, b.p)
+        || on(a, b.q)
+        || on(b, a.p)
+        || on(b, a.q)
 }
 
 #[test]
@@ -43,12 +56,24 @@ fn intersections_match_an_exact_test() {
     for case in 0..5000 {
         let n = 2 + r.below(7) as usize;
         let segs: Vec<Segment> = (0..n)
-            .map(|id| Segment::new(Point::new(r.below(6), r.below(6)), Point::new(r.below(6), r.below(6)), id))
+            .map(|id| {
+                Segment::new(
+                    Point::new(r.below(6), r.below(6)),
+                    Point::new(r.below(6), r.below(6)),
+                    id,
+                )
+            })
             .collect();
         let mut want = BTreeSet::new();
         for i in 0..n {
             for j in i + 1..n {
-                assert_eq!(segs[i].intersects(&segs[j]), meet(&segs[i], &segs[j]), "case {case} {:?} {:?}", segs[i], segs[j]);
+                assert_eq!(
+                    segs[i].intersects(&segs[j]),
+                    meet(&segs[i], &segs[j]),
+                    "case {case} {:?} {:?}",
+                    segs[i],
+                    segs[j]
+                );
                 if meet(&segs[i], &segs[j]) {
                     want.insert((i, j));
                 }
@@ -70,7 +95,8 @@ fn intersections_match_an_exact_test() {
 
 #[test]
 fn tiny_crossing_segments_are_found() {
-    let s = |a: f64, b: f64, c: f64, d: f64, id| Segment::new(Point::new(a, b), Point::new(c, d), id);
+    let s =
+        |a: f64, b: f64, c: f64, d: f64, id| Segment::new(Point::new(a, b), Point::new(c, d), id);
     assert!(s(0.0, 0.0, 1e-7, 1e-7, 0).intersects(&s(0.0, 1e-7, 1e-7, 0.0, 1)));
 }
 
@@ -101,7 +127,10 @@ fn unusable_coordinates_are_refused() {
     for bad in [f64::NAN, f64::INFINITY, 1e200] {
         let seg = Segment::new(p, Point::new(bad, 1.0), 0);
         assert!(find_intersections(&[seg]).is_err(), "{bad}");
-        assert!(find_overlapping(&[Rect::new(0.0, 0.0, bad, 1.0, 0)]).is_err(), "{bad}");
+        assert!(
+            find_overlapping(&[Rect::new(0.0, 0.0, bad, 1.0, 0)]).is_err(),
+            "{bad}"
+        );
     }
     assert!(closest_pair(&[p, Point::new(f64::NAN, 0.0)]).is_none());
 }

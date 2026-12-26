@@ -10,11 +10,11 @@
 //! - [`event`] — Sweep event types
 //! - [`status`] — Status structure for sweep line
 
-pub mod event;
-pub mod status;
-pub mod segment;
 pub mod closest_pair;
+pub mod event;
 pub mod rectangle;
+pub mod segment;
+pub mod status;
 
 /// Largest coordinate magnitude the intersection tests accept.
 pub const MAX_COORD: f64 = 1e150;

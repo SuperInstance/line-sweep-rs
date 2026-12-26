@@ -38,7 +38,9 @@ fn closest_rec(points: &[Point], sorted_x: &[usize]) -> (usize, usize, f64) {
 
     // Strip of points within best_d of the dividing line
     let mid_x = points[sorted_x[mid]].x;
-    let mut strip: Vec<usize> = sorted_x.iter().copied()
+    let mut strip: Vec<usize> = sorted_x
+        .iter()
+        .copied()
         .filter(|&idx| (points[idx].x - mid_x).abs() < best_d)
         .collect();
 

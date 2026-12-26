@@ -72,10 +72,7 @@ impl Rect {
 /// Ids of every pair of rectangles whose interiors overlap, smaller id first,
 /// sorted. A shared id is reported once per overlapping pair of rectangles.
 pub fn find_overlapping(rects: &[Rect]) -> Result<Vec<(usize, usize)>, SweepError> {
-    if !rects
-        .iter()
-        .all(|r| r.min.is_usable() && r.max.is_usable())
-    {
+    if !rects.iter().all(|r| r.min.is_usable() && r.max.is_usable()) {
         return Err(SweepError::BadCoordinate);
     }
     let mut order: Vec<&Rect> = rects.iter().collect();
