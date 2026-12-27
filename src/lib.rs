@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! # line-sweep-rs
 //!
 //! Computational geometry algorithms based on the line sweep paradigm.
