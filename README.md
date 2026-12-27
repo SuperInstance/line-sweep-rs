@@ -1,5 +1,20 @@
 # line-sweep-rs
 
+## Install
+
+```sh
+cargo add line-sweep-rs
+```
+
+Or in `Cargo.toml`:
+
+```toml
+[dependencies]
+line-sweep-rs = "0.2.0"
+```
+
+Docs: https://docs.rs/line-sweep-rs · crates.io: https://crates.io/crates/line-sweep-rs
+
 Computational geometry via line sweep in pure Rust.
 
 ## Features
