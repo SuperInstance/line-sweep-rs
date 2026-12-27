@@ -10,7 +10,7 @@ Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-line-sweep-rs = "0.2.0"
+line-sweep-rs = "0.2.1"
 ```
 
 Docs: https://docs.rs/line-sweep-rs · crates.io: https://crates.io/crates/line-sweep-rs
@@ -38,6 +38,11 @@ assert_eq!(find_intersections(&[a, b])?, vec![(Point::new(1.0, 1.0), vec![0, 1])
 ```
 
 Coordinates must be finite and no larger than 1e150. One call reports at most 2^20 pairs.
+
+## Related crates
+
+- [convex-rs](https://crates.io/crates/convex-rs) — Convex optimization in Rust — linear programming, quadratic programming, interior point methods, proximal operators
+- [difftop-rs](https://crates.io/crates/difftop-rs) — Differential topology in Rust — smooth manifolds, tangent bundles, differential forms, Stokes' theorem, degree theory
 
 ## License
 
